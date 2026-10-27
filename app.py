@@ -104,14 +104,14 @@ if manual_key and manual_key.strip():
 selected_model = st.sidebar.selectbox(
     "Gemini Model:",
     [
-        "Auto-Detect",
-        "gemini-2.0-flash",
-        "gemini-2.0-flash-lite",
-        "gemini-2.5-flash",
-        "gemini-1.5-pro",
+        "Auto-Detect (gemini-3.5-flash)",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-flash-latest",
     ],
     index=0,
-    help="Auto-Detect will query your API key to find the best available active model.",
+    help="Auto-Detect connects to the ultra-fast active gemini-3.5-flash model.",
 )
 
 st.sidebar.markdown("---")
@@ -240,20 +240,27 @@ with tab_estimator:
         if active_image is None:
             st.error("Please upload a floor plan image first or click 'Use Included Sample 3BHK Blueprint'.")
         else:
-            with st.spinner("Scanning blueprint geometry and dimensions using Gemini Vision API..."):
+            with st.status("🔍 Extracting blueprint geometry with Gemini Vision...", expanded=True) as status_box:
                 try:
+                    status_box.write("🖼️ Optimizing blueprint image & generating lightweight payload...")
                     current_key = st.session_state.get("active_api_key", "")
+                    
+                    status_box.write("🤖 Communicating with Gemini Vision API...")
                     extracted = extract_features(
                         active_image,
                         api_key=current_key,
-                        preferred_model=selected_model if selected_model != "Auto-Detect" else None,
+                        preferred_model=selected_model if "Auto" not in selected_model else None,
+                        timeout_seconds=15.0,
                     )
+                    status_box.write("📐 Parsing room dimensions, wall lengths, and structural column grid...")
                     st.session_state["notes"] = extracted.pop("notes", "No notes provided.")
                     st.session_state["features"] = extracted
-                    st.success("Features extracted successfully from blueprint!")
+                    status_box.update(label="✅ Features extracted successfully from blueprint!", state="complete", expanded=False)
+                    st.success("Blueprint features extracted successfully!")
                 except Exception as e:
-                    st.error(f"Gemini Extraction Encountered an Issue: {e}")
-                    st.info("Falling back to realistic benchmark features for immediate demonstration.")
+                    status_box.update(label="⚠️ Gemini Vision delayed/unavailable — Loaded benchmark features", state="error", expanded=True)
+                    st.warning(f"Gemini API Notice: {e}")
+                    st.info("💡 Loaded benchmark 100 m² (1,076.4 sq ft) 3BHK features so you can calculate construction cost immediately.")
                     defaults = get_default_features()
                     st.session_state["notes"] = defaults.pop("notes") + " (Fallback applied)"
                     st.session_state["features"] = defaults
