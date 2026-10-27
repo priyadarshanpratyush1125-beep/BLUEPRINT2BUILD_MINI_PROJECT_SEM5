@@ -13,36 +13,50 @@ load_dotenv()
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
-EXTRACTION_PROMPT = """You are reading a residential floor plan image. Return ONLY a JSON object,
-no markdown, no code fences:
+EXTRACTION_PROMPT = """You are an expert civil engineering surveyor analyzing a residential 2D floor plan blueprint for an unfinished grey-structure cost estimation.
+Return ONLY a valid JSON object without markdown fences, commentary, or extra text:
 {
-"total_floor_area_m2": float,
-"num_floors": int,
-"num_bedrooms": int,
-"num_bathrooms": int,
-"num_kitchens": int,
-"num_living_rooms": int,
-"external_wall_length_m": float,
-"internal_wall_length_m": float,
-"wall_height_m": float,
-"wall_thickness_mm": float,
-"slab_area_m2": float,
-"slab_thickness_mm": float,
-"num_doors": int,
-"num_windows": int,
-"total_door_area_m2": float,
-"total_window_area_m2": float,
-"floor_tiles_area_m2": float,
-"paint_area_m2": float,
-"notes": "any important observations or estimates"
+  "total_floor_area_m2": float,
+  "num_floors": int,
+  "num_bedrooms": int,
+  "num_bathrooms": int,
+  "num_kitchens": int,
+  "num_living_rooms": int,
+  "external_wall_length_m": float,
+  "internal_wall_length_m": float,
+  "wall_height_m": float,
+  "wall_thickness_mm": float,
+  "slab_area_m2": float,
+  "slab_thickness_mm": float,
+  "num_columns": int,
+  "foundation_depth_m": float,
+  "plinth_height_m": float,
+  "steel_intensity_kg_per_m3": float,
+  "total_door_area_m2": float,
+  "total_window_area_m2": float,
+  "notes": "key observations about dimensions, structural column grid, and assumptions"
 }
+
 Rules:
-If a dimension is written on the plan, read it. Convert to metres if needed.
-If not readable, ESTIMATE from typical residential proportions and say so in "notes".
-Do NOT invent values without rationale."""
+1. If dimensions (e.g. room size, total area, wall length) are legible on the plan, read them accurately and convert to metres.
+2. If total floor area is not explicitly written, compute the sum of room areas + circulation walls.
+3. For standard residential houses in Mumbai, if structural parameters are not written, use realistic defaults:
+   - wall_height_m: ~3.0m
+   - wall_thickness_mm: 200mm external, 100mm internal
+   - slab_area_m2: ~1.08 × floor area (includes roof eaves overhang)
+   - slab_thickness_mm: ~135mm (standard 5-inch to 5.5-inch slab)
+   - num_columns: approximately 1 column every 7 to 8 m² of floor area (e.g., 12 to 16 columns for 100 m²)
+   - foundation_depth_m: ~1.5m (standard isolated footing depth in Mumbai)
+   - plinth_height_m: ~0.6m (plinth beam level above natural ground)
+   - steel_intensity_kg_per_m3: ~105.0 kg/m³ of structural RCC
+4. In "notes", clearly list what was directly read vs estimated. Do NOT invent unrealistic values.
+"""
 
 def get_default_features() -> Dict[str, Any]:
-    """Returns realistic default features for a 100 m2, 3 BHK Indian residential flat."""
+    """
+    Returns realistic benchmark features for a standard 100 m² (1,076.4 sq ft / 119.6 sq gaj)
+    3BHK residential ground-floor house in Mumbai.
+    """
     return {
         "total_floor_area_m2": 100.0,
         "num_floors": 1,
@@ -55,14 +69,14 @@ def get_default_features() -> Dict[str, Any]:
         "wall_height_m": 3.0,
         "wall_thickness_mm": 200.0,
         "slab_area_m2": 108.0,
-        "slab_thickness_mm": 150.0,
-        "num_doors": 7,
-        "num_windows": 6,
+        "slab_thickness_mm": 135.0,
+        "num_columns": 14,
+        "foundation_depth_m": 1.5,
+        "plinth_height_m": 0.6,
+        "steel_intensity_kg_per_m3": 105.0,
         "total_door_area_m2": 14.0,
         "total_window_area_m2": 9.6,
-        "floor_tiles_area_m2": 95.0,
-        "paint_area_m2": 450.0,
-        "notes": "Default realistic 100 m² 3BHK residential floor plan estimates.",
+        "notes": "Benchmark 3BHK ground-floor house (100 m² / 1,076.4 sq ft). RCC frame with 14 isolated footings, 200mm external masonry, and 108 m² roof slab.",
     }
 
 def clean_json_text(text: str) -> str:
@@ -85,7 +99,6 @@ def get_available_gemini_models(client) -> List[str]:
         pager = client.models.list()
         for m in pager:
             m_name = getattr(m, "name", "")
-            # Strip 'models/' prefix if present
             clean_name = m_name[7:] if m_name.startswith("models/") else m_name
             actions = getattr(m, "supported_actions", []) or []
             if not actions or "generateContent" in actions:
@@ -96,7 +109,6 @@ def get_available_gemini_models(client) -> List[str]:
     except Exception as e:
         logging.warning(f"Could not dynamically list models ({e}). Using standard candidate list.")
 
-    # High-priority candidate models (most stable / current first)
     fallback_priority = [
         "gemini-2.0-flash",
         "gemini-2.0-flash-001",
@@ -110,15 +122,12 @@ def get_available_gemini_models(client) -> List[str]:
     ]
 
     ordered: List[str] = []
-    # 1. Any discovered models matching our priority list in priority order
     for p in fallback_priority:
         if p in discovered and p not in ordered:
             ordered.append(p)
-    # 2. Any other discovered models
     for d in discovered:
         if d not in ordered:
             ordered.append(d)
-    # 3. Any fallback priority models not yet in the list
     for p in fallback_priority:
         if p not in ordered:
             ordered.append(p)
@@ -141,10 +150,9 @@ def extract_features(
             "Please create or update your .env file with:\n"
             "GEMINI_API_KEY=your_gemini_api_key_here\n\n"
             "Alternatively, enter the API key directly in the Streamlit sidebar, "
-            "or use the 'Load Default Realistic Features (Demo)' button."
+            "or use the 'Load Default Benchmark Features (Demo)' button."
         )
 
-    # Convert input to PIL Image and JPEG/PNG bytes
     pil_img: Image.Image
     img_bytes: bytes
     if isinstance(image, Image.Image):
@@ -175,7 +183,6 @@ def extract_features(
 
     client = genai.Client(api_key=resolved_key)
 
-    # Determine list of models to try
     if preferred_model and preferred_model.strip() and preferred_model != "Auto-Detect":
         models_to_try = [preferred_model.strip()]
     else:
@@ -185,7 +192,6 @@ def extract_features(
     attempted_models: List[str] = []
     raw_text: Optional[str] = None
 
-    # Prepare image part
     img_part = types.Part.from_bytes(data=img_bytes, mime_type="image/png")
 
     for model_name in models_to_try:
@@ -212,14 +218,13 @@ def extract_features(
             "1. Verify your GEMINI_API_KEY in Google AI Studio (https://aistudio.google.com/).\n"
             "2. Ensure your account has access to Gemini 2.0 Flash or 1.5 Pro.\n"
             "3. If your key has quota or regional restrictions, you can still test the app "
-            "by clicking 'Load Default Realistic Features (Demo)'."
+            "by clicking 'Load Default Benchmark Features (Demo)'."
         )
 
     try:
         cleaned = clean_json_text(raw_text)
         data = json.loads(cleaned)
 
-        # Merge with defaults to ensure all required fields are present
         defaults = get_default_features()
         for k, v in defaults.items():
             if k not in data or data[k] is None:
@@ -242,4 +247,4 @@ if __name__ == "__main__":
     print("[INFO] Testing get_default_features():")
     defaults = get_default_features()
     for k, v in defaults.items():
-        print(f"  {k:25s}: {v}")
+        print(f"  {k:27s}: {v}")

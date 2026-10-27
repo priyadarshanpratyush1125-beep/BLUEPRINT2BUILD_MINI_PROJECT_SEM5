@@ -11,10 +11,10 @@
   "wall_thickness_mm",
   "slab_area_m2",
   "slab_thickness_mm",
-  "num_doors",
-  "num_windows",
+  "num_columns",
+  "foundation_depth_m",
+  "plinth_height_m",
+  "steel_intensity_kg_per_m3",
   "total_door_area_m2",
-  "total_window_area_m2",
-  "floor_tiles_area_m2",
-  "paint_area_m2"
+  "total_window_area_m2"
 ]

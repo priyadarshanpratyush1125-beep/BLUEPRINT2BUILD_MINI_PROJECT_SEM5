@@ -1,0 +1,44 @@
+{
+  "dataset_rows": 2500,
+  "test_size": 500,
+  "linear_regression": {
+    "test_r2": 0.9992229516679205,
+    "test_mae": 17327.142089319055,
+    "test_rmse": 22357.804337939826,
+    "test_mape_pct": 0.9769736424536559,
+    "cv_r2_mean": 0.9991757464493745,
+    "cv_r2_std": 8.861217134403604e-05
+  },
+  "random_forest": {
+    "test_r2": 0.9976333046537759,
+    "test_mae": 27798.598563244737,
+    "test_rmse": 39019.016027794816,
+    "test_mape_pct": 1.4634635286206608,
+    "cv_r2_mean": 0.9978146110152906,
+    "cv_r2_std": 0.00014714217549672588
+  },
+  "ensemble_weights": {
+    "linear": 0.6357288597761622,
+    "random_forest": 0.3642711402238378
+  },
+  "feature_importances": {
+    "num_living_rooms": 0.5855647857912184,
+    "total_floor_area_m2": 0.20870978335204476,
+    "slab_area_m2": 0.13933328676355627,
+    "external_wall_length_m": 0.06254556476270062,
+    "num_columns": 0.0017906508907406028,
+    "internal_wall_length_m": 0.0006093092110373868,
+    "wall_height_m": 0.00038154289022440685,
+    "slab_thickness_mm": 0.00020814790890914787,
+    "steel_intensity_kg_per_m3": 0.00019721080272905864,
+    "total_door_area_m2": 0.0001274735091182889,
+    "total_window_area_m2": 0.00011553069723099024,
+    "num_kitchens": 0.00011547001152662725,
+    "foundation_depth_m": 9.174730986309096e-05,
+    "plinth_height_m": 9.026164749673221e-05,
+    "num_floors": 6.201000038107147e-05,
+    "num_bedrooms": 3.16310873774339e-05,
+    "num_bathrooms": 2.5593363845119303e-05,
+    "wall_thickness_mm": 0.0
+  }
+}
