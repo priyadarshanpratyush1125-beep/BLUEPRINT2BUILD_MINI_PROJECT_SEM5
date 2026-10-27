@@ -1,0 +1,20 @@
+[
+  "total_floor_area_m2",
+  "num_floors",
+  "num_bedrooms",
+  "num_bathrooms",
+  "num_kitchens",
+  "num_living_rooms",
+  "external_wall_length_m",
+  "internal_wall_length_m",
+  "wall_height_m",
+  "wall_thickness_mm",
+  "slab_area_m2",
+  "slab_thickness_mm",
+  "num_doors",
+  "num_windows",
+  "total_door_area_m2",
+  "total_window_area_m2",
+  "floor_tiles_area_m2",
+  "paint_area_m2"
+]
