@@ -1,19 +1,25 @@
-# Environment
+
+# Environment variables
 .env
 .env.local
+.env.*
 
-# Data (downloaded automatically by data_loader.py)
+# Data downloaded automatically
 data/
 *.parquet
 .cache/
 
-# Python
+# Python cache
 __pycache__/
-*.pyc
+*.py[cod]
 *.pyo
 *.pyd
 
-# OS
+# Virtual environments
+venv/
+.venv/
+
+# OS files
 .DS_Store
 Thumbs.db
 
@@ -21,5 +27,4 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Large generated CSVs (optional — keep if you want, ~500KB)
-# training_data.csv
+# Generated files
